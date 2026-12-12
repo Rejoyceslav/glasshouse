@@ -228,6 +228,7 @@ function luna(uri, p, cb) {
     ];
     if (tv.newApp) r.launchPoints.push({ id: 'new.app', title: 'New', icon: '/x/new.png' });
     if (tv.haBarApp) r.launchPoints.push({ id: 'com.tvweb.habar', title: 'Home Assistant Bar', icon: '/x/habar.png' });
+    if (tv.magicApp) r.launchPoints.push({ id: 'com.rejoyceslav.magicremoteservice', title: 'MagicRemoteService', icon: '/x/magic.png' });
     // As a B8 (webOS 4.4.3) lists AirPlay's tile: a bookmark of its app.
     if (tv.airplayBookmark) r.launchPoints.push({ id: 'airplay', launchPointId: '1001', lptype: 'bookmark', title: 'AirPlay', icon: '/x/airplay.png' });
     // Saved web pages as a C2 (webOS 9.2.2) lists them: bookmarks of the browser.
@@ -4954,6 +4955,55 @@ step('media servers, USB drives, AirPlay, Screen Share and All Inputs appear in 
                 assert.ok(r3.ok);
                 assert.deepEqual(tv.launches.pop(), { id: 'com.webos.app.inputmgr' });
                 done();
+              });
+            });
+          });
+        });
+      });
+    });
+  });
+});
+
+step('the MagicRemoteService app is offered as the PC input and marks it as current', function (done) {
+  start(null);
+  tv.magicApp = true;
+  tv.extraInputApps = {
+    'com.rejoyceslav.magicremoteservice': {
+      id: 'com.rejoyceslav.magicremoteservice', title: 'MagicRemoteService', appDescription: 'HDMI 1'
+    }
+  };
+  home.setLayout({ showMediaServers: false }, function (r) {
+    assert.ok(r.ok, r.error);
+    home.catalogue(function (c) {
+      var pc = c.devices.filter(function (d) { return d.id === 'pc'; })[0];
+      assert.ok(pc, 'the PC input is listed');
+      assert.strictEqual(pc.name, 'PC');
+      assert.strictEqual(pc.kind, 'app');
+      assert.strictEqual(pc.appId, 'com.rejoyceslav.magicremoteservice');
+      assert.ok(c.apps.some(function (a) { return a.id === 'com.rejoyceslav.magicremoteservice'; }),
+        'the app stays in the Apps row');
+      home.setLayout({ deviceNames: { pc: 'Gaming PC' } }, function (r2) {
+        assert.ok(r2.ok, r2.error);
+        home.catalogue(function (c2) {
+          var renamed = c2.devices.filter(function (d) { return d.id === 'pc'; })[0];
+          assert.strictEqual(renamed.name, 'Gaming PC');
+          assert.strictEqual(renamed.defaultName, 'PC');
+          home.open({ kind: 'dev', id: 'pc' }, function (o) {
+            assert.ok(o.ok, o.error);
+            assert.deepEqual(tv.launches.pop(), { id: 'com.rejoyceslav.magicremoteservice' });
+            foreground('com.rejoyceslav.magicremoteservice');
+            home.now(function (n) {
+              assert.strictEqual(n.kind, 'input');
+              assert.strictEqual(n.title, 'Gaming PC');
+              assert.deepEqual(n.devices, ['pc']);
+              start(null);
+              home.setLayout({ showMediaServers: false }, function (r3) {
+                assert.ok(r3.ok, r3.error);
+                home.catalogue(function (c3) {
+                  assert.ok(c3.devices.every(function (d) { return d.id !== 'pc'; }),
+                    'not offered when the app is not installed');
+                  done();
+                });
               });
             });
           });

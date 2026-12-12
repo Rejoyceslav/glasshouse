@@ -1819,7 +1819,8 @@ function handleIptvRoute(req, res, u, pathname) {
         if (!stream) return send(res, 404, JSON.stringify({ ok: false, error: 'no-stream' }));
         res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
         res.end(JSON.stringify({ ok: true, url: stream.url, format: stream.format, account: stream.account, maxConnections: stream.maxConnections,
-          switchable: stream.switchable, timeshift: stream.timeshift === true, relay: stream.relay || null }));
+          switchable: stream.switchable, timeshift: stream.timeshift === true, relay: stream.relay || null,
+          drm: stream.drm || null }));
       }, qs.as === 'hls' || qs.as === 'ts' ? qs.as : '');
     }
     if (pathname === '/api/iptv/catchup') {

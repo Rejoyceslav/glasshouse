@@ -407,14 +407,16 @@ function xtreamStreamUrl(src, id, ext) {
 function indexLine(e) {
   var flags = (e.headers ? 'h' : '') + (e.drm ? 'd' : '') + (e.unsupported ? 'u' : '');
   return [e.key, parse.cell(e.group, 120), parse.cell(e.name, 200), parse.cell(e.number, 12), parse.cell(e.tvgId, 200),
-    parse.safeDerivedUrl(e.logo) ? e.logo.replace(/\t/g, '') : '', flags, e.dupe || '', e.shift || '', e.archive || ''].join('\t');
+    parse.safeDerivedUrl(e.logo) ? e.logo.replace(/\t/g, '') : '', flags, e.dupe || '', e.shift || '', e.archive || '',
+    parse.cell(e.drmKey, 80), parse.cell(e.drmLicense, 2048), parse.cell(e.manifestType, 16)].join('\t');
 }
 
 function readIndexLine(line) {
   var p = line.split('\t');
   if (p.length < 7) return null;
   return { key: p[0], group: p[1], name: p[2], number: p[3], epgId: p[4], logo: p[5], flags: p[6], dupe: p[7] || '', shift: parseFloat(p[8]) || 0,
-    archive: Math.min(ARCHIVE_DAYS_MAX, parseInt(p[9], 10) || 0) };
+    archive: Math.min(ARCHIVE_DAYS_MAX, parseInt(p[9], 10) || 0),
+    drmKey: p[10] || '', drmLicense: p[11] || '', manifestType: p[12] || '' };
 }
 
 function Groups() { this.order = []; this.counts = {}; }
@@ -480,7 +482,7 @@ function readM3uFeeds(feeds, kind, cb, extraMeta) {
       fresh.push({ digest: digest, hint: hint });
       w.line([digest, hint, dupeId, ord, parse.cell(e.group, 120), parse.cell(e.name, 200), parse.cell(e.number, 12), parse.cell(e.tvgId, 200),
         parse.safeDerivedUrl(e.logo) ? e.logo.replace(/\t/g, '') : '', (e.headers ? 'h' : '') + (e.drm ? 'd' : '') + (e.unsupported ? 'u' : ''),
-        e.shift || '', e.url.replace(/[\t\n]/g, '')].join('\t'));
+        e.shift || '', e.url.replace(/[\t\n]/g, ''), parse.cell(e.drmKey, 80), parse.cell(e.drmLicense, 2048), parse.cell(e.manifestType, 16)].join('\t'));
       if (++count % 20000 === 0) say({ progress: { entries: count } });
     }, function (u) { if (parse.safeDerivedUrl(u) && guides.length < 4 && guides.indexOf(u) === -1) guides.push(u); });
     download(feed.url, { maxBytes: CEIL.downloadBytes, timeoutS: 600, auth: feed.auth }, {
@@ -520,7 +522,8 @@ function readM3uFeeds(feeds, kind, cb, extraMeta) {
       var total = dupeCount[p[2]];
       var e = { key: key, group: p[4], name: p[5], number: p[6], tvgId: p[7], logo: p[8],
         headers: p[9].indexOf('h') !== -1, drm: p[9].indexOf('d') !== -1, unsupported: p[9].indexOf('u') !== -1,
-        dupe: total > 1 ? p[3] + '/' + total : '', shift: p[10] };
+        dupe: total > 1 ? p[3] + '/' + total : '', shift: p[10],
+        drmKey: p[12] || '', drmLicense: p[13] || '', manifestType: p[14] || '' };
       if (e.headers) flagged.headers++;
       if (e.drm) flagged.drm++;
       groups.add(e.group);
@@ -815,6 +818,9 @@ function selectJob(cb) {
       logo: null, headers: e.flags.indexOf('h') !== -1, drm: e.flags.indexOf('d') !== -1,
       unsupported: e.flags.indexOf('u') !== -1, dupe: e.dupe, shift: e.shift || 0 };
     if (e.archive) channels[k].archive = e.archive;
+    if (e.drmKey) channels[k].drmKey = e.drmKey;
+    if (e.drmLicense) channels[k].drmLicense = e.drmLicense;
+    if (e.manifestType) channels[k].manifestType = e.manifestType;
   });
   (job.favs || []).forEach(logoFor);
   (job.keys || []).forEach(function (w) { logoFor(rematch[w.key] || w.key); });

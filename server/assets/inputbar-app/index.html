@@ -144,6 +144,7 @@ html,body{width:1920px;height:1080px;background:transparent;overflow:hidden;font
   function isLast(e) {
     if (!e) return false;
     if (e.tuner) return onPort === 'tuner';
+    if (e.kind === 'app') return !!(onDevs && onDevs.indexOf(e.id) !== -1);
     if (!e.port) return false;
     return e.port === onPort && (!onDevs || onDevs.indexOf(e.id) !== -1);
   }

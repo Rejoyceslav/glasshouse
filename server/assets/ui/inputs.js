@@ -80,8 +80,9 @@ function renderInputList() {
     else if (d.kind === 'airplay') path = 'AirPlay';
     else if (d.kind === 'screenshare') path = t('inputs.kind.screenshare', 'Screen Share');
     else if (d.kind === 'allinputs') path = t('inputs.kind.allinputs', 'All inputs');
+    else if (d.kind === 'app') path = t('inputs.kind.app', 'App');
     else path = d.via ? t('home.dev.through', 'HDMI {port}, through {via}', { port: d.port, via: d.via }) : t('home.dev.port', 'HDMI {port}', { port: d.port });
-    const isActionTile = !!(d.tuner || d.kind === 'airplay' || d.kind === 'screenshare' || d.kind === 'allinputs');
+    const isActionTile = !!(d.tuner || d.kind === 'airplay' || d.kind === 'screenshare' || d.kind === 'allinputs' || d.kind === 'app');
     const defName = d.defaultName || d.name;
     const nameHtml = d.tuner
       ? `<div class="inp-name" translate="no">${esc(d.name)}</div>`

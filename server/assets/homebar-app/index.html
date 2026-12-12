@@ -253,7 +253,7 @@ img.ico{background:none;object-fit:contain}
     // Every input, AirPlay's among them, as an input, with its icon.
     var isDev = !!e.dev;
     var cls = 'tile' + (isDev ? ' input' : '') + (e.habar ? ' habar' : '') + (!isDev && e.icon && iconTone[e.icon] ? ' ' + iconTone[e.icon] : '') + (i === focus ? ' focus' : '') +
-      (e.kind === 'input' && e.port && e.port === onPort ? ' now' : '');
+      ((e.kind === 'input' && e.port && e.port === onPort) || (e.kind === 'app' && onPort === 0) ? ' now' : '');
     if (e.habar) {
       return '<div class="' + cls + '" data-i="' + i + '"><span class="ico habar">' + HA_SVG + '</span><div class="nm">' + esc(e.name) + '</div></div>';
     }
@@ -532,7 +532,8 @@ img.ico{background:none;object-fit:contain}
     for (var k = 0; k < tiles.length; k++) {
       var idx = +tiles[k].getAttribute('data-i');
       var e = list[idx];
-      var on = !!(e && e.kind === 'input' && e.port && e.port === onPort);
+      var on = !!(e && ((e.kind === 'input' && e.port && e.port === onPort) ||
+                        (e.kind === 'app' && onPort === 0)));
       var cls = tiles[k].className.replace(/ now/g, '') + (on ? ' now' : '');
       if (tiles[k].className !== cls) tiles[k].className = cls;
     }
@@ -586,6 +587,7 @@ img.ico{background:none;object-fit:contain}
     return false;
   }
   function portFrom(j) {
+    // An app-backed input still reports port 0, which marks it in the row.
     return j && j.kind === 'input' && j.behindHome !== true ? j.port : null;
   }
   function saveCache(fresh, port, nextLabelsOff, nextHour12) {

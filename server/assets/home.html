@@ -1521,8 +1521,10 @@ html[lang="vi"] #srcTitle,html[lang="vi"] #plMode,html[lang="vi"] #pvMode,html[l
     },
     dev: function (d, i) {
       if (d.tuner) return tunerTileHtml(d, i);
-      var last = layout.showLastOn !== false && lastOn.kind === 'input' && d.port && lastOn.port === d.port &&
-        (!lastOn.devices || lastOn.devices.indexOf(d.id) !== -1);
+      var last = layout.showLastOn !== false && lastOn.kind === 'input' &&
+        (d.kind === 'app'
+          ? !!(lastOn.devices && lastOn.devices.indexOf(d.id) !== -1)
+          : d.port && lastOn.port === d.port && (!lastOn.devices || lastOn.devices.indexOf(d.id) !== -1));
       // AV and Component are inputs as HDMI is, with a connection of their own.
       var analog = d.kind === 'av' || d.kind === 'component';
       var isExtra = !!d.kind && !analog;
@@ -2263,9 +2265,11 @@ html[lang="vi"] #srcTitle,html[lang="vi"] #plMode,html[lang="vi"] #pvMode,html[l
       // The source can arrive before its saved visibility. Keep the clock's space.
     } else if (lastOn.kind === 'input') {
       kind = t('home.now.lastWatched', 'Last watched');
-      title = lastOn.title || t('home.dev.port', 'HDMI {port}', { port: lastOn.port });
-      via = lastOn.via ? t('home.dev.through', 'HDMI {port}, through {via}', { port: lastOn.port, via: lastOn.via })
-        : t('home.dev.port', 'HDMI {port}', { port: lastOn.port });
+      title = lastOn.title || t('inputs.kind.app', 'App');
+      via = lastOn.port
+        ? (lastOn.via ? t('home.dev.through', 'HDMI {port}, through {via}', { port: lastOn.port, via: lastOn.via })
+          : t('home.dev.port', 'HDMI {port}', { port: lastOn.port }))
+        : t('inputs.kind.app', 'App');
     } else if (lastOn.kind === 'channel' && lastOn.channel) {
       kind = t('home.now.lastWatched', 'Last watched');
       title = lastOn.channel.name;
@@ -2307,14 +2311,18 @@ html[lang="vi"] #srcTitle,html[lang="vi"] #plMode,html[lang="vi"] #pvMode,html[l
       picture = null;
       return renderPicture();
     }
-    var which = kind === 'input' ? '&port=' + lastOn.port : kind === 'app' ? '&app=' + encodeURIComponent(lastOn.appId || '') : '';
-    var source = kind + which;
+    // An app-backed input has no HDMI port of its own: its plate comes from the
+    // app itself, as it did before it was also an input tile.
+    var pictureKind = kind === 'input' && !lastOn.port && lastOn.appId ? 'app' : kind;
+    var which = pictureKind === 'input' ? '&port=' + lastOn.port
+      : pictureKind === 'app' ? '&app=' + encodeURIComponent(lastOn.appId || '') : '';
+    var source = pictureKind + which;
     if (source !== pictureSource) {
       pictureSource = source;
       picture = null;
       renderPicture();
     }
-    getJson('/api/home/picture?kind=' + kind + which, function (r) {
+    getJson('/api/home/picture?kind=' + pictureKind + which, function (r) {
       if (revision !== pictureRevision) return;
       picture = r && r.ok ? r : null;
       renderPicture();
@@ -2329,7 +2337,7 @@ html[lang="vi"] #srcTitle,html[lang="vi"] #plMode,html[lang="vi"] #pvMode,html[l
     // The last HDMI input can still have no signal while Home itself is
     // showing a working video wallpaper; do not put a contradictory notice
     // over that picture.
-    var showNoSignal = lastOn.kind === 'input' && wallChoice !== 'video' && (!p || p.signalKnown !== false);
+    var showNoSignal = lastOn.kind === 'input' && lastOn.port && wallChoice !== 'video' && (!p || p.signalKnown !== false);
     if (!p || !(s || p.mode || showNoSignal)) { $('plate').className = 'none'; return; }
     var sig = [];
     if (s) {

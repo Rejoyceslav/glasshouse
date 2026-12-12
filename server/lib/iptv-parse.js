@@ -152,7 +152,10 @@ M3uReader.prototype.line = function (line) {
       number: p.attrs['tvg-chno'] || p.attrs['channel-number'] || p.attrs['tvg-num'] || '',
       shift: parseFloat(p.attrs['tvg-shift']) || 0,
       headers: false,
-      drm: false
+      drm: false,
+      drmKey: '',
+      drmLicense: '',
+      manifestType: ''
     };
     return;
   }
@@ -165,13 +168,35 @@ M3uReader.prototype.line = function (line) {
     return;
   }
   if (/^#KODIPROP:/i.test(t)) {
-    if (this.pending && /license_(key|type)|drm/i.test(t)) this.pending.drm = true;
-    if (this.pending && /stream_headers|manifest_headers/i.test(t)) this.pending.headers = true;
+    if (this.pending) {
+      var prop = t.slice(10).replace(/^\s+|\s+$/g, '');
+      var kv = /^([^=]+)=(.*)$/.exec(prop);
+      if (kv) {
+        var key = kv[1].replace(/^\s+|\s+$/g, '').toLowerCase();
+        var value = kv[2].replace(/^\s+|\s+$/g, '');
+        if (key === 'inputstream.adaptive.license_type') {
+          this.pending.drm = true;
+          this.pending.drmKey = value;
+        }
+        else if (key === 'inputstream.adaptive.license_key') {
+          this.pending.drm = true;
+          this.pending.drmLicense = value;
+        }
+        else if (key === 'inputstream.adaptive.manifest_type') {
+          this.pending.manifestType = value;
+        }
+        else if (key === 'inputstream.adaptive.drm_legacy' || key === 'inputstream.adaptive.drm') {
+          this.pending.drm = true;
+        }
+      }
+      if (/stream_headers|manifest_headers/i.test(t)) this.pending.headers = true;
+    }
     return;
   }
   if (t.charAt(0) === '#') return;
   // A URL line: the entry it ends, or a bare URL with no #EXTINF.
-  var e = this.pending || { name: '', group: '', tvgId: '', tvgName: '', logo: '', number: '', shift: 0, headers: false, drm: false };
+  var e = this.pending || { name: '', group: '', tvgId: '', tvgName: '', logo: '', number: '', shift: 0, headers: false, drm: false,
+    drmKey: '', drmLicense: '', manifestType: '' };
   this.pending = null;
   var url = t;
   var bar = url.indexOf('|');

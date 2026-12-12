@@ -1059,6 +1059,7 @@ function itemOf(c) {
   if (c.missing) item.missing = true;
   if (c.pending) item.pending = true;
   if (c.unplayable) item.unplayable = c.unplayable;
+  if (c.drm) item.drm = c.drm;
   if (c.dupe) item.dupe = c.dupe;
   // Glasshouse Home asks the PIN for it, while one is set.
   if (c.locked && config.pin) item.locked = true;
@@ -1564,7 +1565,7 @@ function streamUrl(id, key, as) {
   if (!p || !cur.sel || typeof key !== 'string' || !/^[a-z][0-9a-z]{1,24}$/.test(key)) return null;
   var added = cache.added[id];
   var a = added && added.channels && added.channels[key];
-  if (!a || a.drm || a.headers || a.unsupported) return null;
+  if (!a || a.headers || a.unsupported) return null;
   try {
     var f = path.join(plDir(id), cur.sel, 'streams', key);
     var st = fs.statSync(f);
@@ -1573,6 +1574,12 @@ function streamUrl(id, key, as) {
     if (!/^https?:\/\//i.test(url)) return null;
     if (p.kind === 'enigma2' && p.streamPort) url = url.replace(/^(https?:\/\/[^\/:]+)(?::\d+)?/i, '$1:' + p.streamPort);
     var account = cache.meta[id] && cache.meta[id].account;
+    var drm = a.drm ? { keySystem: a.drmKey || 'widevine', license: a.drmLicense || '',
+      manifestType: a.manifestType || 'mpd' } : null;
+    if (drm) {
+      return { url: url, format: 'dash', drm: drm, account: !!account,
+        maxConnections: account ? account.maxConnections : null, switchable: false };
+    }
     // An Xtream panel serves a live channel as HLS or as MPEG-TS, by the URL's
     // extension; the owner can choose either for a channel (setOutput).
     var switchable = p.kind === 'xtream' && /\.(m3u8|ts)(\?|$)/i.test(url) &&
@@ -2248,6 +2255,8 @@ function streamEvent(body) {
     if (typeof v === 'number' && isFinite(v)) parts.push(k + '=' + Math.round(v * 10) / 10);
     else if (typeof v === 'string' && /^[0-9A-Za-z._-]{1,20}$/.test(v)) parts.push(k + '=' + v);
   });
+  var detail = str(body.detail, 80);
+  if (detail) parts.push('detail=' + detail.replace(/[^0-9A-Za-z._-]/g, '-'));
   console.log(parts.join(' '));
   return { ok: true };
 }
