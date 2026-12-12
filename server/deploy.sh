@@ -59,7 +59,7 @@ DIR="$(cd "$(dirname "$0")" && pwd)"
 SSH_OPTS=(-o BatchMode=yes -o ConnectTimeout=6 -o StrictHostKeyChecking=accept-new)
 STAGE=/var/lib/tvweb/.deploy     # on the TV; beside the install so moves are renames
 
-FILES="tvweb.js tvwebctl assets/ui.html assets/dashboard.html assets/favicon.svg \
+FILES="tvweb.js tvwebctl home.seed.json assets/ui.html assets/dashboard.html assets/favicon.svg \
 assets/ui/ui.css assets/ui/core.js assets/ui/theme.js assets/ui/format.js assets/ui/readouts.js \
 assets/ui/update.js assets/ui/motion.js assets/ui/controls.js assets/ui/privacy.js assets/ui/lgsettings.js assets/ui/game.js \
 assets/ui/system.js assets/ui/history.js assets/ui/ssh.js assets/ui/screentime.js assets/ui/apps.js assets/ui/inputs.js assets/ui/install.js assets/ui/ha-picker.js assets/ui/home.js assets/ui/iptv.js assets/ui/tvchannels.js assets/ui/tabs.js assets/ui/servicemenu.js assets/ui/perf.js assets/ui/storage.js assets/ui/hdmi.js assets/ui/sysinfo.js assets/ui/glow.js \
@@ -203,6 +203,10 @@ if [ ! -f "\$D/config.json" ] && [ -f config.seed.json ]; then
   mv config.seed.json "\$D/config.json" && echo "config set up from this computer's copy"
 fi
 chmod 600 "\$D/config.json" 2>/dev/null
+if [ ! -f "\$D/home.json" ] && [ -f "\$D/home.seed.json" ]; then
+  cp "\$D/home.seed.json" "\$D/home.json" && echo "Home layout set up from this computer's copy"
+fi
+chmod 600 "\$D/home.json" 2>/dev/null
 chmod +x "\$D/tvwebctl"
 if [ -n "$PERSIST" ]; then
   mkdir -p /var/lib/webosbrew/init.d
