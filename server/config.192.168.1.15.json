@@ -1,0 +1,49 @@
+{
+  "web": {
+    "enabled": true
+  },
+  "port": 8080,
+  "host": "0.0.0.0",
+  "allowControl": true,
+  "allowPower": true,
+  "token": "",
+  "pointer": {
+    "enabled": true,
+    "transport": "websocket",
+    "updatesPerSecond": 120
+  },
+  "mqtt": {
+    "enabled": true,
+    "host": "192.168.1.10",
+    "port": 1883,
+    "tls": false,
+    "tlsRejectUnauthorized": true,
+    "username": "",
+    "password": "",
+    "topicPrefix": "lgtv",
+    "discoveryPrefix": "homeassistant",
+    "telemetryIntervalMs": 10000,
+    "entities": {
+      "controls": true,
+      "oled": true,
+      "video": true,
+      "system": true,
+      "diagnostics": true,
+      "disabled": []
+    }
+  },
+  "logging": {
+    "level": "info"
+  },
+  "device": {
+    "id": "lg_c4",
+    "name": "LG C4",
+    "model": "OLED55C45LA.DEUQLJP",
+    "manufacturer": "LG"
+  },
+  "update": {
+    "check": false,
+    "intervalHours": 24,
+    "client": ""
+  }
+}
