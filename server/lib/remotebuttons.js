@@ -27,6 +27,11 @@ var BUTTON_CODES = {
   // KEY_CHANNELUP, KEY_CHANNELDOWN in Linux's input-event-codes.h.
   402: 'channelup',
   403: 'channeldown',
+  // KEY_MUTE, KEY_VOLUMEDOWN, KEY_VOLUMEUP. LGTV reads these passively; the TV still
+  // performs its own volume action because Glasshouse does not suppress the key.
+  113: 'mute',
+  114: 'volumedown',
+  115: 'volumeup',
   // Streaming buttons, IR_KEY_* in /usr/share/X11/xkb/keycodes/lg less 8.
   1037: 'netflix',
   1038: 'amazon',
@@ -54,6 +59,9 @@ var BUTTON_CODES = {
   18874413: 'movies',
   18874398: 'googleassistant'
 };
+
+// Volume keys auto-repeat while held; treat value 2 as another press so the PC can step too.
+var VOLUME_CODES = { 113: true, 114: true, 115: true };
 
 // IR_KEY_HOME in /usr/share/X11/xkb/keycodes/lg (781) less the 8 xkb adds; the
 // same on a G3 (webOS 9.2) and a B4 (webOS 10.3).
@@ -118,7 +126,7 @@ function handleParsedEvent(type, code, val) {
     }
     return;
   }
-  if (type !== EV_KEY || val !== KEY_PRESS) return;
+  if (type !== EV_KEY || (val !== KEY_PRESS && !(val === 2 && VOLUME_CODES[code]))) return;
   var color = BUTTON_CODES[code];
   if (!color) {
     if (process.argv.indexOf('--worker') !== -1) {

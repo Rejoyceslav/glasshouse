@@ -20,6 +20,11 @@ BUTTON_CODES = {
     # KEY_CHANNELUP, KEY_CHANNELDOWN in Linux's input-event-codes.h.
     402: 'channelup',
     403: 'channeldown',
+    # KEY_MUTE, KEY_VOLUMEDOWN, KEY_VOLUMEUP. LGTV reads these passively; the TV
+    # still performs its own volume action.
+    113: 'mute',
+    114: 'volumedown',
+    115: 'volumeup',
     # Streaming buttons, IR_KEY_* in /usr/share/X11/xkb/keycodes/lg less 8.
     1037: 'netflix',
     1038: 'amazon',
@@ -36,6 +41,8 @@ BUTTON_CODES = {
 # The Home button, reported going down and up: Glasshouse Home opens LG's
 # Home when it is held. remotebuttons.js has the source of the code.
 HOME_CODE = 773
+# Volume keys auto-repeat while held; accept value 2 as another press.
+VOLUME_CODES = (113, 114, 115)
 EV_REL = 2
 # Pointer movement comes as a stream of relative events; once a second is enough
 # to say the pointer is in use.
@@ -54,7 +61,11 @@ QT_KEY_CODES = {
     18874416: 'alexa',
     18874420: 'voice',
     18874413: 'movies',
-    18874398: 'googleassistant'
+    18874398: 'googleassistant',
+    # Qt::Key_VolumeUp/_VolumeDown/_VolumeMute.
+    16777264: 'volumeup',
+    16777265: 'volumedown',
+    16777266: 'mute'
 }
 
 running = True
@@ -191,7 +202,7 @@ def main():
                     sys.stdout.flush()
                     continue
 
-                if type_ == 1 and val == 1:
+                if type_ == 1 and (val == 1 or (val == 2 and code in VOLUME_CODES)):
                     color = BUTTON_CODES.get(code)
                     if color:
                         emit_button(color, code)

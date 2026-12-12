@@ -1825,6 +1825,39 @@ function firstAppInfo(ids, cb) {
 
 var SKIP_DMS_MODELS = ['LG TV Plus ContentDirectory service', 'LG ThinQ ContentDirectory service'];
 
+/*
+ * Apps offered as sources in the Inputs row. The MagicRemoteService app opens
+ * or shows the PC's HDMI input on launch, so it belongs beside the HDMI ports
+ * rather than only in the Apps row.
+ */
+var APP_INPUTS = [
+  { id: 'pc', appId: 'com.rejoyceslav.magicremoteservice', name: 'PC' },
+  { id: 'iptv', appId: 'com.lennylxx.iptv', name: 'IPTV' }
+];
+
+function appInputFor(appId) {
+  for (var i = 0; i < APP_INPUTS.length; i++) {
+    if (APP_INPUTS[i].appId === appId) return APP_INPUTS[i];
+  }
+  return null;
+}
+
+// Each app input that is installed, as the device the catalogue carries.
+function extraInputApps(cb) {
+  var out = [], i = 0;
+  (function next() {
+    if (i >= APP_INPUTS.length) return cb(out);
+    var a = APP_INPUTS[i++];
+    appInfo(a.appId, function (info) {
+      if (info) {
+        out.push({ id: a.id, name: a.name, input: a.id, kind: 'app', appId: a.appId,
+                   port: 0, via: null, address: null });
+      }
+      next();
+    });
+  })();
+}
+
 function extraDevices(cb) {
   luna('com.webos.service.attachedstoragemanager/listDevices', { deviceType: ['usb', 'dms'] }, function (r) {
     var raw = (r && isArray(r.devices) ? r.devices : []).filter(function (d) {
@@ -1862,7 +1895,7 @@ function extraDevices(cb) {
                          params: { actionType: 'mobileGuide' }, port: 0, via: null, address: null });
             }
             if (hub) out.push({ id: 'allinputs', name: 'All Inputs', input: 'allinputs', kind: 'allinputs', appId: hub.id, port: 0, via: null, address: null });
-            cb(out);
+            extraInputApps(function (apps) { cb(out.concat(apps)); });
           });
         });
       });
@@ -2193,8 +2226,15 @@ function tunerTile(chans, cb) {
 // The TV's tile goes first in a row arranged before it existed, rather than last.
 function tunerFirst(saved, order) {
   var i = order.indexOf(TUNER_TILE);
-  if (i <= 0 || saved.indexOf(TUNER_TILE) !== -1) return order;
-  return [TUNER_TILE].concat(order.slice(0, i), order.slice(i + 1));
+  if (i > 0 && saved.indexOf(TUNER_TILE) === -1) order = [TUNER_TILE].concat(order.slice(0, i), order.slice(i + 1));
+  // The IPTV input sits beside the tuner until the owner arranges the row.
+  var j = order.indexOf('iptv');
+  if (j > 0 && saved.indexOf('iptv') === -1) {
+    var t = order.indexOf(TUNER_TILE);
+    order.splice(j, 1);
+    order.splice(t + 1, 0, 'iptv');
+  }
+  return order;
 }
 
 /*
@@ -2274,6 +2314,8 @@ function noteForeground(was, id) {
     return;
   }
   if (!isInputApp(id)) noteOpened('app', id);
+  var appInput = appInputFor(id);
+  if (appInput) noteOpened('dev', appInput.id);
 }
 
 /*
@@ -2874,6 +2916,21 @@ function now(cb) {
         });
       }, true);
     });
+  }
+  var appInput = appInputFor(id);
+  if (appInput) {
+    return devices(function (devs) {
+      /** @type {any} */
+      var hit = null;
+      (devs || []).forEach(function (d) { if (d && d.id === appInput.id) hit = d; });
+      cb({
+        kind: 'input', appId: id, since: since, port: 0,
+        behindHome: foreground === HOME_APP || foreground === LG_HOME,
+        title: hit ? hit.name : appInput.name,
+        via: null,
+        devices: [appInput.id]
+      });
+    }, true);
   }
   launchPoints(function (apps) {
     var title = null, namesMap = readConfig().appNames || {};

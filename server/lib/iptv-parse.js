@@ -158,7 +158,10 @@ M3uReader.prototype.line = function (line) {
       shift: parseFloat(p.attrs['tvg-shift']) || 0,
       headers: false,
       drm: false,
-      radio: isRadio(p.attrs)
+      radio: isRadio(p.attrs),
+      drmKey: '',
+      drmLicense: '',
+      manifestType: ''
     };
     return;
   }
@@ -177,7 +180,8 @@ M3uReader.prototype.line = function (line) {
   }
   if (t.charAt(0) === '#') return;
   // A URL line: the entry it ends, or a bare URL with no #EXTINF.
-  var e = this.pending || { name: '', group: '', tvgId: '', tvgName: '', logo: '', number: '', shift: 0, headers: false, drm: false, radio: false };
+  var e = this.pending || { name: '', group: '', tvgId: '', tvgName: '', logo: '', number: '', shift: 0, headers: false, drm: false, radio: false,
+    drmKey: '', drmLicense: '', manifestType: '' };
   this.pending = null;
   var url = t;
   var bar = url.indexOf('|');

@@ -490,7 +490,113 @@
        */
       serverTracks: false, serverAudio: null, audioPick: 0,
       // A tuner channel's teletext subtitle pages ([{ page, lang, hoh }]), the one shown, and what is read of it.
-      serverText: [], subsPage: '', subs: null, subsPoll: null, subsDraw: null };
+      serverText: [], subsPage: '', subs: null, subsPoll: null, subsDraw: null,
+      drm: null, drmClient: '', drmGen: 0 };
+
+    /*
+     * PlayReady for the native DASH path. The TV's DRM service creates a
+     * client and is given the channel's license URL as the license-server
+     * override; the <source> type then asks the TV's media pipeline for
+     * MPEG-DASH with that client. The bridge behind the license URL adds the
+     * provider's session and cookies; the CDM keys never leave the TV.
+     */
+    function xmlEscape(s) {
+      return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;').replace(/'/g, '&apos;');
+    }
+    function playReadyLicenseMessage(url) {
+      return '<?xml version="1.0" encoding="utf-8"?>' +
+        '<PlayReadyInitiator xmlns="http://schemas.microsoft.com/DRM/2007/03/protocols/">' +
+        '<LicenseServerUriOverride><LA_URL>' + xmlEscape(url) + '</LA_URL></LicenseServerUriOverride>' +
+        '</PlayReadyInitiator>';
+    }
+    function lunaDrm(method, parameters, onSuccess, onFailure) {
+      // webOS web apps expose PalmServiceBridge; the Glasshouse Home page has
+      // no webOS.service helper, so call the service the way the TV apps do.
+      var Bridge = root && root.PalmServiceBridge;
+      if (typeof Bridge === 'function') {
+        var bridge;
+        try {
+          bridge = new Bridge();
+        } catch (e) {
+          if (onFailure) onFailure({ errorText: 'PalmServiceBridge failed' });
+          return null;
+        }
+        var done = false;
+        bridge.onservicecallback = function (message) {
+          if (done) return;
+          done = true;
+          var res;
+          try { res = JSON.parse(message); }
+          catch (e) { if (onFailure) onFailure({ errorText: 'invalid response' }); return; }
+          if (res && (res.returnValue === false ||
+              (typeof res.errorCode === 'number' && res.errorCode !== 0))) {
+            if (onFailure) onFailure(res);
+          } else if (onSuccess) onSuccess(res);
+        };
+        try {
+          bridge.call('luna://com.webos.service.drm/' + method, JSON.stringify(parameters || {}));
+        } catch (e) {
+          if (onFailure) onFailure({ errorText: 'bridge call failed' });
+        }
+        return { cancel: function () { try { bridge.cancel(); } catch (e) {} } };
+      }
+      var service = root && root.webOS && root.webOS.service;
+      if (!service || !service.request) {
+        if (onFailure) onFailure({ errorText: 'no service bridge' });
+        return null;
+      }
+      return service.request('luna://com.webos.service.drm', {
+        method: method, parameters: parameters, onSuccess: onSuccess, onFailure: onFailure
+      });
+    }
+    function unloadDrm(clientId) {
+      if (clientId) lunaDrm('unload', { clientId: clientId }, null, null);
+    }
+    function preparePlayReady(licenseUrl, onReady, onFail) {
+      lunaDrm('load', { drmType: 'playready', appId: 'com.webos.app.home' }, function (res) {
+        var clientId = res && res.clientId;
+        if (!res || res.returnValue === false || !clientId) {
+          streamEvent('drm', { detail: 'load-none-' + String(res && (res.errorCode || res.errorText) || '') });
+          onFail(res);
+          return;
+        }
+        streamEvent('drm', { detail: 'load-ok' });
+        lunaDrm('sendDrmMessage', {
+          clientId: clientId,
+          msgType: 'application/vnd.ms-playready.initiator+xml',
+          msg: playReadyLicenseMessage(licenseUrl),
+          drmSystemId: 'urn:dvb:casystemid:19219'
+        }, function (sent) {
+          if (sent && (sent.returnValue === false ||
+              (typeof sent.resultCode === 'number' && sent.resultCode !== 0))) {
+            streamEvent('drm', { detail: 'msg-bad-' + String(sent.resultCode || sent.errorCode || 'x') });
+            unloadDrm(clientId);
+            onFail(sent);
+            return;
+          }
+          streamEvent('drm', { detail: 'msg-ok' });
+          onReady(clientId);
+        }, function (err) {
+          streamEvent('drm', { detail: 'msg-fail-' + String(err && (err.errorCode || err.errorText) || 'x') });
+          unloadDrm(clientId);
+          onFail(err);
+        });
+      }, onFail);
+    }
+    function mediaOptionDash(clientId) {
+      return 'video/mp4;mediaOption=' + encodeURIComponent(JSON.stringify({
+        mediaTransportType: 'MPEG-DASH',
+        option: { drm: { type: 'playready', clientId: clientId } }
+      }));
+    }
+    function releaseDrm() {
+      tvStream.drmGen++;
+      var clientId = tvStream.drmClient;
+      tvStream.drmClient = '';
+      tvStream.drm = null;
+      if (clientId) unloadDrm(clientId);
+    }
 
     /*
      * Home's own player for MPEG-TS (mpegts.js, assets/vendor): it reads the
@@ -580,6 +686,7 @@
       tvStream.onState = null;
       tvStream.lostAt = 0;
       tsReset();
+      releaseDrm();
       deps.releaseVideo();
       lease(false);
     }
@@ -683,6 +790,7 @@
       var say = function (s, d) { if (gen === tvStream.gen && tvStream.onState) tvStream.onState(s, d); };
       // The sound track picked in this visit, else the language chosen last (a tuner's channel, lib/iptv-tsaudio).
       var sound = tvStream.audioPick ? '&audio=' + tvStream.audioPick : tracks.preferredAudio() ? '&lang=' + encodeURIComponent(tracks.preferredAudio()) : '';
+      releaseDrm();
       deps.getJson('/api/iptv/stream?pl=' + encodeURIComponent(it.pl) + '&key=' + encodeURIComponent(it.key) + (tvStream.full ? '&full=1' : '') + (tvStream.as ? '&as=' + tvStream.as : '') + sound, function (r) {
         if (gen !== tvStream.gen) return;
         if (!r || !r.ok || !r.url) return say('failed', r && r.error);
@@ -699,7 +807,7 @@
         if (!tvStream.timeshift || r.url !== tvStream.tsUrl) tvStream.behindMs = 0;
         tvStream.tsUrl = tvStream.timeshift ? r.url : '';
         var v = deps.videoEl();
-        tvStream.format = r.format === 'hls' ? 'HLS' : r.format === 'ts' ? 'MPEG-TS' : '';
+        tvStream.format = r.format === 'hls' ? 'HLS' : r.format === 'ts' ? 'MPEG-TS' : r.format === 'dash' ? 'DASH' : '';
         // As shown now: the preview may have become the player while this was asked for.
         v.muted = tvStream.muted;
         v.defaultMuted = tvStream.muted;
@@ -792,6 +900,33 @@
           v.load();
           playNow();
         };
+        var openDrm = function () {
+          tvStream.engine = 'native';
+          var drmGen = ++tvStream.drmGen;
+          preparePlayReady(r.drm.license, function (clientId) {
+            if (gen !== tvStream.gen || drmGen !== tvStream.drmGen) {
+              unloadDrm(clientId);
+              return;
+            }
+            tvStream.drmClient = clientId;
+            tvStream.drm = r.drm;
+            v.removeAttribute('src');
+            v.innerHTML = '';
+            var source = document.createElement('source');
+            source.src = r.url;
+            source.type = mediaOptionDash(clientId);
+            v.appendChild(source);
+            streamEvent('drm', { detail: 'source-set' });
+            v.load();
+            playNow();
+          }, function (err) {
+            if (gen !== tvStream.gen) return;
+            var why = err && (err.errorText || err.errorCode || err.errorState);
+            var code = why ? String(why).replace(/[^0-9A-Za-z._-]+/g, '-').slice(0, 40) : 'unknown';
+            streamEvent('drm', { detail: 'prepare-' + code });
+            say('failed', 'drm');
+          });
+        };
         var openMse = function () {
           tvStream.engine = 'mse';
           var gotData = false;
@@ -858,7 +993,10 @@
           m.load();
           // Played by the watch once the start's seconds are buffered.
         };
-        if (r.relay && !tvStream.timeshift && !nativeOnly[it.pl + ':' + it.key]) {
+        if (r.drm) {
+          if (/playready/i.test(r.drm.keySystem || '')) openDrm();
+          else say('failed', 'drm');
+        } else if (r.relay && !tvStream.timeshift && !nativeOnly[it.pl + ':' + it.key]) {
           withMpegts(function (ok) {
             if (gen !== tvStream.gen) return;
             if (ok && mseUsable()) openMse();
