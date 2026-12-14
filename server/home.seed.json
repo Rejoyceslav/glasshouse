@@ -12,7 +12,6 @@
   "order": {
     "app": [
       "com.tvweb.dashboard",
-      "com.rejoyceslav.magicremoteservice",
       "io.strem.tv",
       "tv.twitch.tv.starshot.lg",
       "netflix",
@@ -32,6 +31,7 @@
       "com.busidol.game.chess",
       "com.webos.app.lgchannels",
       "com.miniclip.eightballpool",
+      "com.rejoyceslav.magicremoteservice",
       "com.webos.app.notificationcenter",
       "airplay",
       "com.webos.app.voice",
@@ -88,7 +88,6 @@
     "com.lennylxx.devmodeforever",
     "com.miniclip.eightballpool",
     "com.busidol.game.chess",
-    "com.afreecatv",
     "org.webosbrew.hbchannel",
     "org.jellyfin.webos",
     "page:244099",
@@ -166,6 +165,7 @@
   "recommended": false,
   "haRow": false,
   "haBarInHomeBar": false,
+  "homeBarClock": true,
   "fade": false,
   "wallDrift": true,
   "wallCrossfade": true,
@@ -187,7 +187,8 @@
   "colours": null,
   "tileHighlight": null,
   "hideLgHomeAtStart": null,
-  "lgAutoLaunch": "on",
-  "lgAutoLaunchCheck": "user",
+  "keepLgAutoLaunch": false,
+  "lgAutoLaunch": null,
+  "lgAutoLaunchCheck": null,
   "lgDefaultHome": null
 }
