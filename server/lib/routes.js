@@ -1610,7 +1610,7 @@ function handleHomeRoute(req, res, u, pathname) {
         if (!iconPath) return send(res, 404, JSON.stringify({ ok: false, error: 'icon not found' }));
         sendIconFile(req, res, iconPath, function (status, error) {
           send(res, status, JSON.stringify({ ok: false, error: error }));
-        });
+        }, 'image/png', 'no-cache');
       });
     }
   }

@@ -5781,8 +5781,8 @@ step('Home shows white app glyphs instead of app icons, with owner overrides win
         home.catalogue(function (c) {
           var byId = {};
           c.apps.forEach(function (a) { byId[a.id] = a; });
-          assert.strictEqual(byId['tv.twitch.tv.starshot.lg'].icon, '/api/home/icon?id=tv.twitch.tv.starshot.lg');
-          assert.strictEqual(byId['io.strem.tv'].icon, '/api/home/icon?id=io.strem.tv');
+          assert.ok(/^\/api\/home\/icon\?id=tv\.twitch\.tv\.starshot\.lg&v=\d+-\d+$/.test(byId['tv.twitch.tv.starshot.lg'].icon), 'versioned Twitch icon URL');
+          assert.ok(/^\/api\/home\/icon\?id=io\.strem\.tv&v=\d+-\d+$/.test(byId['io.strem.tv'].icon), 'versioned Stremio icon URL');
           done();
         });
       });

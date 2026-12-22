@@ -48,6 +48,7 @@ var appsFn = null;
 var openedFn = null;
 var enabledFn = null;
 var appInfoLaunchFn = null;
+var iconUrlFn = null;
 var blockedByFn = null;
 // LG's hosts for search, lower case, once sdx has named them.
 var hosts = {};
@@ -65,6 +66,7 @@ function init(opts) {
   openedFn = opts.opened || function () {};
   enabledFn = opts.enabled || function () { return true; };
   appInfoLaunchFn = opts.appInfoLaunch || function () { return false; };
+  iconUrlFn = opts.iconUrl || null;
   blockedByFn = opts.blockedBy || function () { return null; };
   listed = {};
   hosts = {};
@@ -299,7 +301,8 @@ function answer(query, reply, mine, cb) {
       for (var app in t.items) {
         if (!byId[app]) continue;
         items[app] = t.items[app];
-        on.push({ id: app, title: byId[app].title, icon: byId[app].icon ? '/api/home/icon?id=' + encodeURIComponent(app) : null });
+        var icon = iconUrlFn ? iconUrlFn(app, byId[app].title) : null;
+        on.push({ id: app, title: byId[app].title, icon: icon || (byId[app].icon ? '/api/home/icon?id=' + encodeURIComponent(app) : null) });
       }
       if (!on.length) { elsewhere++; return; }
       var id = gen + '.' + out.length;

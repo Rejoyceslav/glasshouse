@@ -1447,6 +1447,20 @@ function glyphPath(name) {
   }
   return null;
 }
+// The address of an app's icon: the glyph URL carries its file time and size so a replaced
+// glyph is fetched again even though the TV cached the old /api/home/icon response for a day.
+function glyphIconUrl(appId, glyph) {
+  var file = glyphPath(glyph);
+  var version = '';
+  if (file) {
+    try { var st = fs.statSync(file); version = '&v=' + Number(st.mtime) + '-' + st.size; } catch (e) {}
+  }
+  return '/api/home/icon?id=' + encodeURIComponent(appId) + version;
+}
+function appIconUrl(appId, titles) {
+  var glyph = glyphFor(appId, titles || []);
+  return glyph ? glyphIconUrl(appId, glyph) : null;
+}
 
 /*
  * The sound as focus moves: Glasshouse's click or rollover (assets/sounds,
@@ -2233,7 +2247,9 @@ function build(c, apps, devs, chans, recs, tv) {
     apps: appList.map(function (a) {
       var custom = c.appNames && c.appNames[a.id];
       var glyph = glyphFor(a.id, [a.title]);
-      var app = { id: a.id, title: custom || a.title, icon: (a.icon || glyph) ? '/api/home/icon?id=' + encodeURIComponent(a.id) : null };
+      var icon = glyph ? glyphIconUrl(a.id, glyph)
+        : (a.icon ? '/api/home/icon?id=' + encodeURIComponent(a.id) : null);
+      var app = { id: a.id, title: custom || a.title, icon: icon };
       var card = cardIconFor(a.id, [custom, a.title], c.appIcons && c.appIcons[a.id]);
       if (card) app.card = cardIconUrl(card);
       if (custom && custom !== a.title) {
@@ -5352,7 +5368,8 @@ function init(opts) {
   recommended.init({ luna: lunaFn });
   search.init({ luna: lunaFn, Subscription: opts.Subscription, apps: launchPoints,
     opened: function (id) { noteOpened('app', id); }, enabled: function () { return readConfig().search; },
-    blockedBy: opts.blockedBy, appInfoLaunch: isStandalone });
+    blockedBy: opts.blockedBy, appInfoLaunch: isStandalone,
+    iconUrl: function (id, title) { return appIconUrl(id, [title]); } });
   takeover.init({
     luna: lunaFn,
     samrescan: opts.samrescan || null,
@@ -5785,6 +5802,7 @@ module.exports = {
   glyphNames: glyphNames,
   glyphFor: glyphFor,
   glyphPath: glyphPath,
+  appIconUrl: appIconUrl,
   uploadCardIcon: uploadCardIcon,
   removeCardIcon: removeCardIcon,
   navSoundFile: navSoundFile,
