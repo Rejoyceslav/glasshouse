@@ -3,10 +3,12 @@
     Builds white monochrome Glasshouse Home app glyphs (PNG) for the TV deploy.
 
 .DESCRIPTION
-    Without -Source, draws the built-in white outline glyphs (Twitch and Stremio) into
-    server/assets/home-glyphs by default. Glasshouse Home serves a matching glyph instead of the
-    app's own icon, by app title or app id part (twitch.png, stremio.png), and reads overrides
-    from /var/lib/tvweb/home-glyphs on the TV.
+    Without -Source, fills any missing built-in sample outline glyphs (Twitch and Stremio) into
+    server/assets/home-glyphs and leaves existing files alone unless -Force is passed. The glyphs
+    shipped with Glasshouse are PNGs in server/assets/home-glyphs (Twitch, Stremio, LeanTube and
+    SOOP). Glasshouse Home serves a matching glyph instead of the app's own icon, by app title or
+    app id part (twitch.png, stremio.png, leantube.png, soop.png), and reads overrides from
+    /var/lib/tvweb/home-glyphs on the TV.
 
     With -Source, converts an arbitrary source image (PNG, JPEG, ICO, executable, ...) into a
     white luminance-shaped PNG using the same gamma/floor approach as the Windows AMOLED taskbar
@@ -36,7 +38,8 @@ param(
     [string]$OutputPath,
     [string]$ContactSheetPath,
     [double]$Gamma = 0.55,
-    [double]$Floor = 0.12
+    [double]$Floor = 0.12,
+    [switch]$Force
 )
 
 Set-StrictMode -Version Latest
@@ -330,9 +333,13 @@ try {
         $glyphNames = @('twitch', 'stremio')
         $width = $StrokeWidth * ($Size / 256.0)
         foreach ($glyphName in $glyphNames) {
+            $path = Join-Path $OutputDirectory ($glyphName + '.png')
+            if ((Test-Path -LiteralPath $path) -and -not $Force) {
+                Write-Host "Kept existing glyph: $path (pass -Force to overwrite it with the sample outline)"
+                continue
+            }
             $bitmap = New-BuiltInGlyph -GlyphName $glyphName -CanvasSize $Size -Width $width
             try {
-                $path = Join-Path $OutputDirectory ($glyphName + '.png')
                 Save-GlyphPng -Bitmap $bitmap -Path $path
                 $previewItems.Add([pscustomobject]@{ Name = $glyphName; Bitmap = $bitmap.Clone() })
                 Write-Host "Glyph: $path"

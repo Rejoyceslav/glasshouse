@@ -1403,9 +1403,10 @@ function cardIconFor(appId, titles, chosen) {
 
 /*
  * White monochrome square app glyphs shown on Home instead of the app's own
- * icon. Glasshouse ships some in assets/home-glyphs (twitch.png, stremio.png);
- * the owner's own PNGs go in stateDir/home-glyphs on the TV and win over a
- * shipped one of the same name. Matched like card icons by app title or id.
+ * icon. Glasshouse ships some in assets/home-glyphs (twitch.png, stremio.png,
+ * leantube.png, soop.png); the owner's own PNGs go in stateDir/home-glyphs on
+ * the TV and win over a shipped one of the same name. Matched like card icons
+ * by app title or id.
  */
 function glyphDirs() {
   return [path.join(stateDir, 'home-glyphs'), path.join(__dirname, '..', 'assets', 'home-glyphs')];
