@@ -233,6 +233,9 @@ function luna(uri, p, cb) {
     if (tv.newApp) r.launchPoints.push({ id: 'new.app', title: 'New', icon: '/x/new.png' });
     if (tv.haBarApp) r.launchPoints.push({ id: 'com.tvweb.habar', title: 'Home Assistant Bar', icon: '/x/habar.png' });
     if (tv.magicApp) r.launchPoints.push({ id: 'com.rejoyceslav.magicremoteservice', title: 'MagicRemoteService', icon: '/x/magic.png' });
+    if (tv.glyphApps) r.launchPoints.push(
+      { id: 'tv.twitch.tv.starshot.lg', title: 'Twitch', icon: '/x/twitch.png' },
+      { id: 'io.strem.tv', title: 'Stremio', icon: '/x/stremio.png' });
     // As a B8 (webOS 4.4.3) lists AirPlay's tile: a bookmark of its app.
     if (tv.airplayBookmark) r.launchPoints.push({ id: 'airplay', launchPointId: '1001', lptype: 'bookmark', title: 'AirPlay', icon: '/x/airplay.png' });
     // Saved web pages as a C2 (webOS 9.2.2) lists them: bookmarks of the browser.
@@ -5743,6 +5746,43 @@ step('apps take card icons from the folder by title, or the one chosen, and the 
           assert.strictEqual(r2.layout.cardFade, 0, 'solid');
           fs.readdirSync(icons).forEach(function (f) { fs.unlinkSync(path.join(icons, f)); });
           fs.rmdirSync(icons);
+          done();
+        });
+      });
+    });
+  });
+});
+
+step('Home shows white app glyphs instead of app icons, with owner overrides winning', function (done) {
+  start(null);
+  tv.glyphApps = true;
+  var stateGlyphs = path.join(dir, 'home-glyphs');
+  fs.mkdirSync(stateGlyphs);
+  fs.writeFileSync(path.join(stateGlyphs, 'netflix.png'), 'png');
+  fs.writeFileSync(path.join(stateGlyphs, 'twitch.png'), 'png');
+
+  assert.ok(home.glyphNames().indexOf('twitch') !== -1, 'ships a Twitch glyph');
+  assert.ok(home.glyphNames().indexOf('stremio') !== -1, 'ships a Stremio glyph');
+  assert.ok(home.glyphNames().indexOf('netflix') !== -1, 'reads owner glyphs from the state folder');
+  assert.strictEqual(home.glyphFor('tv.twitch.tv.starshot.lg', ['Twitch']), 'twitch', 'Twitch by title');
+  assert.strictEqual(home.glyphFor('io.strem.tv', ['Stremio']), 'stremio', 'Stremio by title');
+  assert.strictEqual(home.glyphFor('netflix', ['Netflix']), 'netflix', 'an owner glyph');
+  assert.strictEqual(home.glyphFor('com.example.other', ['Other']), null, 'no glyph, no match');
+  assert.strictEqual(home.glyphPath('../twitch'), null, 'nothing outside the glyph folders');
+  assert.strictEqual(home.glyphPath('twitch'), path.join(stateGlyphs, 'twitch.png'), 'owner override wins');
+  assert.ok(/assets[\\/]home-glyphs[\\/]stremio\.png$/.test(home.glyphPath('stremio')), 'built-in Stremio glyph');
+
+  home.iconPath('tv.twitch.tv.starshot.lg', function (p) {
+    assert.strictEqual(p, path.join(stateGlyphs, 'twitch.png'));
+    home.iconPath('io.strem.tv', function (p2) {
+      assert.ok(/assets[\\/]home-glyphs[\\/]stremio\.png$/.test(p2), 'built-in Stremio glyph replaces its icon');
+      home.iconPath('netflix', function (p3) {
+        assert.strictEqual(p3, path.join(stateGlyphs, 'netflix.png'));
+        home.catalogue(function (c) {
+          var byId = {};
+          c.apps.forEach(function (a) { byId[a.id] = a; });
+          assert.strictEqual(byId['tv.twitch.tv.starshot.lg'].icon, '/api/home/icon?id=tv.twitch.tv.starshot.lg');
+          assert.strictEqual(byId['io.strem.tv'].icon, '/api/home/icon?id=io.strem.tv');
           done();
         });
       });

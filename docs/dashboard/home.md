@@ -374,6 +374,24 @@ The **Layout** section configures the on-screen placement of rows and status ele
 
     ![A minimal Glasshouse Home: Alternative View with the clock, Last watched and CEC addresses off, apps and one input over the Abstract wallpaper](../screenshots/home-minimal.jpg)
 
+#### Monochrome app icons
+
+Glasshouse ships white outline glyphs for **Twitch** and **Stremio** in
+`/var/lib/tvweb/assets/home-glyphs` (`twitch.png`, `stremio.png`). Home shows a matching glyph in
+place of the app's own icon everywhere it draws the app, including search chips. Matching uses the
+same naming as card icons: the app title in lower case with underscores (`Twitch` -> `twitch.png`,
+`YouTube Music` -> `youtube_music.png`), or a part of the app id that is also a word of the title.
+
+Put your own PNGs in `/var/lib/tvweb/home-glyphs` on the TV (for example
+`scp twitch.png root@<tv>:/var/lib/tvweb/home-glyphs/`); a file there wins over a shipped glyph of
+the same name. Use a transparent 256 x 256 PNG with white lines or shapes; Home applies its own
+icon shape and keeps the glyph on the dark background.
+
+The converter lives in `scripts/build-home-glyphs.ps1` in the Glasshouse checkout. Run it with no
+arguments to redraw the built-in Twitch and Stremio outlines, or pass `-Source <image>` and
+`-Name <glyph>` to turn another app icon into a white luminance-shaped PNG (the same gamma/floor
+approach as the Windows AMOLED taskbar icons). `-ContactSheetPath` renders a preview on black.
+
 #### Card icons
 
 With **Apps as cards** on, each card can show a wide logo of your own. Glasshouse comes with none: you add the ones you want.

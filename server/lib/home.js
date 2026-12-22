@@ -1371,9 +1371,14 @@ function cardIconKey(title) {
  * letters or more ("Spotify - Music and Podcasts" as spotify). null where
  * none is found.
  */
-function cardIconFor(appId, titles, chosen) {
-  var available = cardIconNames();
-  if (!available.length) return null;
+/*
+ * Picks the first available icon name matching an app: the chosen one, then a
+ * title's key, then a part of its app id where a title has that word, then a
+ * title's first word of four letters or more. Used by the wide card icons and
+ * the square app glyphs.
+ */
+function matchIconName(available, appId, titles, chosen) {
+  if (!available || !available.length) return null;
   function has(n) { return !!n && available.indexOf(n) !== -1; }
   if (has(chosen)) return chosen;
   var keys = [];
@@ -1389,6 +1394,56 @@ function cardIconFor(appId, titles, chosen) {
     if (first && first.length >= 4) keys.push(first);
   });
   for (var i = 0; i < keys.length; i++) if (has(keys[i])) return keys[i];
+  return null;
+}
+
+function cardIconFor(appId, titles, chosen) {
+  return matchIconName(cardIconNames(), appId, titles, chosen);
+}
+
+/*
+ * White monochrome square app glyphs shown on Home instead of the app's own
+ * icon. Glasshouse ships some in assets/home-glyphs (twitch.png, stremio.png);
+ * the owner's own PNGs go in stateDir/home-glyphs on the TV and win over a
+ * shipped one of the same name. Matched like card icons by app title or id.
+ */
+function glyphDirs() {
+  return [path.join(stateDir, 'home-glyphs'), path.join(__dirname, '..', 'assets', 'home-glyphs')];
+}
+var glyphCache = { stamp: null, names: [] };
+function glyphNames() {
+  var dirs = glyphDirs();
+  var stamps = [];
+  var names = [];
+  dirs.forEach(function (dir) {
+    var mtime = 0;
+    try { mtime = fs.statSync(dir).mtime.getTime(); } catch (e) { mtime = 0; }
+    stamps.push(mtime);
+    if (!mtime) return;
+    try {
+      fs.readdirSync(dir).forEach(function (f) {
+        var m = /^([a-z0-9_]{1,80})\.png$/.exec(f);
+        if (m && names.indexOf(m[1]) === -1) names.push(m[1]);
+      });
+    } catch (e2) {}
+  });
+  var stamp = stamps.join('|');
+  if (stamp === glyphCache.stamp) return glyphCache.names;
+  names.sort();
+  glyphCache = { stamp: stamp, names: names };
+  return names;
+}
+function glyphFor(appId, titles) {
+  return matchIconName(glyphNames(), appId, titles, null);
+}
+function glyphPath(name) {
+  name = String(name || '');
+  if (!CARD_ICON_NAME.test(name)) return null;
+  var dirs = glyphDirs();
+  for (var i = 0; i < dirs.length; i++) {
+    var file = path.join(dirs[i], name + '.png');
+    try { if (fs.statSync(file).isFile()) return file; } catch (e) {}
+  }
   return null;
 }
 
@@ -2176,7 +2231,8 @@ function build(c, apps, devs, chans, recs, tv) {
   return {
     apps: appList.map(function (a) {
       var custom = c.appNames && c.appNames[a.id];
-      var app = { id: a.id, title: custom || a.title, icon: a.icon ? '/api/home/icon?id=' + encodeURIComponent(a.id) : null };
+      var glyph = glyphFor(a.id, [a.title]);
+      var app = { id: a.id, title: custom || a.title, icon: (a.icon || glyph) ? '/api/home/icon?id=' + encodeURIComponent(a.id) : null };
       var card = cardIconFor(a.id, [custom, a.title], c.appIcons && c.appIcons[a.id]);
       if (card) app.card = cardIconUrl(card);
       if (custom && custom !== a.title) {
@@ -2415,7 +2471,14 @@ function iconPath(id, cb) {
   launchPoints(function (apps) {
     /** @type {any} */
     var hit = null;
-    (apps || []).forEach(function (a) { if (a.id === id) hit = a.icon; });
+    var title = '';
+    (apps || []).forEach(function (a) { if (a.id === id) { hit = a.icon; title = a.title; } });
+    // A custom white glyph from the glyph folders replaces the app's own icon.
+    var glyph = glyphFor(id, [title]);
+    if (glyph) {
+      var glyphFile = glyphPath(glyph);
+      if (glyphFile) return cb(glyphFile);
+    }
     // The path is the app's own word for its icon: only an image is served.
     cb(hit && /\.png$/i.test(hit) ? hit : null);
   });
@@ -5718,6 +5781,9 @@ module.exports = {
   cardIconNames: cardIconNames,
   cardIconFor: cardIconFor,
   cardIconPath: cardIconPath,
+  glyphNames: glyphNames,
+  glyphFor: glyphFor,
+  glyphPath: glyphPath,
   uploadCardIcon: uploadCardIcon,
   removeCardIcon: removeCardIcon,
   navSoundFile: navSoundFile,
