@@ -392,6 +392,12 @@ arguments to redraw the built-in Twitch and Stremio outlines, or pass `-Source <
 `-Name <glyph>` to turn another app icon into a white luminance-shaped PNG (the same gamma/floor
 approach as the Windows AMOLED taskbar icons). `-ContactSheetPath` renders a preview on black.
 
+Adding a glyph to the deploy is then just its PNG in `server/assets/home-glyphs`: `deploy.sh`
+bundles every `assets/home-glyphs/*.png` automatically, so LeanTube (`leantube.png`) and SOOP
+(`soop.png`) need no change to the deploy file list. Put a glyph only in the TV's
+`/var/lib/tvweb/home-glyphs` folder to try it without a deploy, or commit it under
+`server/assets/home-glyphs` and run `scripts/tv-glasshouse-deploy.ps1` to ship it everywhere.
+
 #### Card icons
 
 With **Apps as cards** on, each card can show a wide logo of your own. Glasshouse comes with none: you add the ones you want.
